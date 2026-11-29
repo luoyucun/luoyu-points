@@ -25,6 +25,16 @@ const upload = multer({
   }
 });
 
+// image_urls 读取归一化：生产列类型是 JSON，mysql2 已解析成数组；本地 SQLite 是 TEXT 字符串。
+// 若对数组再 JSON.parse 会抛错并被包成 [array]，曾致前端图片全部坏图（2026-11-30 排查）
+function normalizeImageUrls(r) {
+  if (!r.image_urls) { r.image_urls = []; return r; }
+  if (Array.isArray(r.image_urls)) return r;
+  try { r.image_urls = JSON.parse(r.image_urls); } catch (e) { r.image_urls = [r.image_urls]; }
+  if (!Array.isArray(r.image_urls)) r.image_urls = [];
+  return r;
+}
+
 // GET /api/scores
 router.get('/', authMiddleware, async (req, res) => {
   const { villager_id, villager_name, group_no, status, page = 1, limit = 50 } = req.query;
@@ -60,7 +70,7 @@ router.get('/', authMiddleware, async (req, res) => {
   sql += ' ORDER BY sr.created_at DESC LIMIT ? OFFSET ?';
   params.push(parseInt(limit), (parseInt(page)-1)*parseInt(limit));
   const [rows] = await db.execute(sql, params);
-  rows.forEach(r => { if (r.image_urls) { try { r.image_urls = JSON.parse(r.image_urls); } catch(e) { r.image_urls = [r.image_urls]; } } });
+  rows.forEach(normalizeImageUrls);
   res.json({ code: 0, data: rows, total });
 });
 
@@ -75,7 +85,7 @@ router.get('/public', async (req, res) => {
     WHERE sr.status = 'approved' AND sr.is_revoked = 0 AND sr.show_in_feed = 1
     ORDER BY sr.created_at DESC LIMIT ?
   `, [parseInt(limit)]);
-  rows.forEach(r => { if (r.image_urls) { try { r.image_urls = JSON.parse(r.image_urls); } catch(e) { r.image_urls = [r.image_urls]; } } });
+  rows.forEach(normalizeImageUrls);
   res.json({ code: 0, data: rows });
 });
 
@@ -92,7 +102,7 @@ router.get('/stats', authMiddleware, async (req, res) => {
 // GET /api/scores/events
 router.get('/events', authMiddleware, async (req, res) => {
   const [rows] = await db.execute('SELECT * FROM score_events WHERE is_active=1 ORDER BY category, sort_order');
-  rows.forEach(r => { if (r.image_urls) { try { r.image_urls = JSON.parse(r.image_urls); } catch(e) { r.image_urls = [r.image_urls]; } } });
+  rows.forEach(normalizeImageUrls);
   res.json({ code: 0, data: rows });
 });
 

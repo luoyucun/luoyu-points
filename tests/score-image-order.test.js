@@ -95,9 +95,14 @@ var JPEG = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x
     );
     recId = r3.insertId;
 
-    // ── 列表返回数组（编辑器回填依赖）──
+    // ── 列表返回数组（编辑器回填依赖；2026-11-30 修复生产 JSON 列双重包装坏图）──
     var r = await api('GET', '/api/scores?villager_name=' + encodeURIComponent('_test_村民'), null, adminT);
-    check('列表返回 image_urls 数组', r.status === 200 && Array.isArray(r.body.data[0].image_urls) && r.body.data[0].image_urls.length === 3, JSON.stringify(r.body).slice(0, 200));
+    var flat = Array.isArray(r.body.data[0].image_urls) && r.body.data[0].image_urls.every(function (u) { return typeof u === 'string'; });
+    check('列表返回 image_urls 扁平字符串数组', r.status === 200 && flat && r.body.data[0].image_urls.length === 3, JSON.stringify(r.body).slice(0, 200));
+    r = await api('GET', '/api/scores/public?limit=50', null, null);
+    var pubRow = (r.body.data || []).find(function (x) { return x.id === recId; });
+    var pubFlat = pubRow && Array.isArray(pubRow.image_urls) && pubRow.image_urls.every(function (u) { return typeof u === 'string'; });
+    check('公开动态同样返回扁平数组（不嵌套）', !!pubFlat, pubRow ? JSON.stringify(pubRow.image_urls).slice(0, 120) : '未找到');
 
     // ── 按顺序覆盖 ──
     var reversed = ['/uploads/test_c.jpg', '/uploads/test_b.jpg', '/uploads/test_a.jpg'];
