@@ -19,6 +19,10 @@ check('画廊有循环切换（末→首 / 首→末）',
   /\(idx - 1 \+ urls\.length\) % urls\.length/.test(html) && /\(idx \+ 1\) % urls\.length/.test(html));
 check('画廊手势滑动（40px 阈值 + 横向优先）',
   /Math\.abs\(dx\) > 40 && Math\.abs\(dx\) > Math\.abs\(dy\)/.test(html) && /dx < 0 \? window\.lbNext\(\) : window\.lbPrev\(\)/.test(html));
+check('微信适配：画廊 touchmove 横向锁定 passive:false', /\{ passive: false \}/.test(html) && /locked = Math\.abs\(dx\) > Math\.abs\(dy\)/.test(html));
+check('微信适配：画廊 touch-action:pan-y', /touch-action:pan-y/.test(html));
+check('微信适配：凭证滑动区横向锁定', /sdWrap\.addEventListener\('touchmove'/.test(html) && /sdWrap\.addEventListener\('touchend'/.test(html));
+check('微信适配：九宫格/凭证图 draggable=false', /draggable="false"/.test(html));
 check('画廊左右按钮不再在首/尾隐藏（可循环）',
   !/urls\.length>1&&idx>0\?/.test(html) && !/urls\.length>1&&idx<urls\.length-1\?/.test(html));
 check('画廊空数组保护', /if \(!urls \|\| !urls\.length\) return;/.test(html));
@@ -34,6 +38,9 @@ check('打开编辑时按记录回填图片顺序', /esOrder = Array\.isArray\(r
 check('缩略图渲染 + 序号角标', /function renderEsImgs\(\)/.test(admin) && /class="es-no"/.test(admin));
 check('拖动排序：指针事件 + 数组换位', /function bindEsDrag\(\)/.test(admin) && /esOrder\.splice\(tIdx, 0, item\)/.test(admin));
 check('拖动视觉反馈样式', /\.es-img\.dragging\{/.test(admin));
+check('微信适配：拖动格 touch-action:none + 防长按菜单', /\.es-img\{[^}]*touch-action:none[^}]*\-webkit\-touch\-callout:none/.test(admin));
+check('微信适配：拖动锁 body 滚动防下拉收回', /document\.body\.style\.overflow = 'hidden'/.test(admin) && /document\.body\.style\.overflow = ''/.test(admin));
+check('微信适配：缩略图 draggable=false + contextmenu 阻止', /draggable="false"/.test(admin) && /addEventListener\('contextmenu'/.test(admin));
 check('保存时提交 image_order（按拖动后顺序）', /fd\.append\('image_order', JSON\.stringify\(esOrder\)\)/.test(admin));
 check('新传图片数量按剩余额度截断', /var remain = Math\.max\(0, 4 - esOrder\.length\)/.test(admin));
 check('提示文案说明可拖动排序', /拖动缩略图调整顺序/.test(admin));

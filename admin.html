@@ -160,7 +160,7 @@ tr:last-child td{border-bottom:none;}
 .form-row textarea{resize:vertical;min-height:80px;}
 /* 编辑积分：已有图片拖动排序（v1.4.0） */
 .es-img-grid{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
-.es-img{width:76px;height:76px;border-radius:8px;overflow:hidden;position:relative;border:1px solid var(--border);cursor:grab;touch-action:manipulation;background:var(--bg);}
+.es-img{width:76px;height:76px;border-radius:8px;overflow:hidden;position:relative;border:1px solid var(--border);cursor:grab;touch-action:none;-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;background:var(--bg);}
 .es-img.dragging{opacity:.5;outline:2px dashed var(--green);outline-offset:-2px;cursor:grabbing;}
 .es-img img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;}
 .es-img .es-no{position:absolute;left:3px;top:3px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;line-height:1;padding:2px 5px;border-radius:8px;pointer-events:none;}
@@ -1575,7 +1575,7 @@ function renderEsImgs() {
   if (!grid) return;
   document.getElementById('esImgCount').textContent = esOrder.length;
   grid.innerHTML = esOrder.map(function (u, i) {
-    return '<div class="es-img" data-idx="' + i + '"><img src="' + escHtml(u) + '" alt=""><span class="es-no">' + (i + 1) + '</span></div>';
+    return '<div class="es-img" data-idx="' + i + '"><img src="' + escHtml(u) + '" draggable="false" alt=""><span class="es-no">' + (i + 1) + '</span></div>';
   }).join('');
   bindEsDrag();
 }
@@ -1589,15 +1589,20 @@ function bindEsDrag() {
     if (!dragEl) return;
     dragEl.classList.remove('dragging');
     dragEl = null; dragIdx = -1;
+    document.body.style.overflow = '';
     renderEsImgs();
   }
   grid.addEventListener('pointerdown', function (e) {
     var el = e.target && e.target.closest ? e.target.closest('.es-img') : null;
     if (!el || el.parentNode !== grid) return;
+    e.preventDefault();
     dragEl = el; dragIdx = Number(el.dataset.idx);
     el.classList.add('dragging');
+    document.body.style.overflow = 'hidden';
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
   });
+  // 微信安卓 X5 长按图片会弹原生菜单，拖动排序场景必须阻止
+  grid.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   grid.addEventListener('pointermove', function (e) {
     if (!dragEl) return;
     var t = document.elementFromPoint(e.clientX, e.clientY);
