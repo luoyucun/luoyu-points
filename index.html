@@ -2135,8 +2135,8 @@ function openNoticeDetail(idx, direct) {
     const cnt = n.image_urls.length;
     const cls = 'g' + Math.min(cnt, 9);
     imgHtml = `<div class="nd-img-grid ${cls}">` +
-      n.image_urls.slice(0,9).map(url =>
-        `<img src="${url}" loading="lazy" onclick="viewImg('${url}')" alt="">`
+      n.image_urls.slice(0,9).map((url, idx) =>
+        `<img src="${url}" loading="lazy" onclick="showImgLightbox(_curNotice.image_urls, ${idx})" alt="">`
       ).join('') + '</div>';
   }
 
@@ -2633,21 +2633,41 @@ function showScoreDetail(r) {
     sheet.style.transform = 'translateY(100%)';
     setTimeout(() => { mask.remove(); sheet.remove(); }, 280);
   };
+  window.sdShow = () => {
+    document.getElementById('sdImg').src = window._sdUrls[window._sdIdx];
+    if (document.getElementById('sdDot')) document.getElementById('sdDot').textContent = `${window._sdIdx+1} / ${window._sdUrls.length}`;
+  };
+  // 循环切换（与画廊一致）
   window.sdPrev = () => {
-    if(window._sdIdx > 0){ window._sdIdx--; document.getElementById('sdImg').src=window._sdUrls[window._sdIdx]; if(document.getElementById('sdDot')) document.getElementById('sdDot').textContent=`${window._sdIdx+1} / ${window._sdUrls.length}`; }
+    if (window._sdUrls.length > 1) { window._sdIdx = (window._sdIdx - 1 + window._sdUrls.length) % window._sdUrls.length; window.sdShow(); }
   };
   window.sdNext = () => {
-    if(window._sdIdx < window._sdUrls.length-1){ window._sdIdx++; document.getElementById('sdImg').src=window._sdUrls[window._sdIdx]; if(document.getElementById('sdDot')) document.getElementById('sdDot').textContent=`${window._sdIdx+1} / ${window._sdUrls.length}`; }
+    if (window._sdUrls.length > 1) { window._sdIdx = (window._sdIdx + 1) % window._sdUrls.length; window.sdShow(); }
   };
   window.sdZoom = () => showImgLightbox(window._sdUrls, window._sdIdx);
 
   document.body.appendChild(mask);
   document.body.appendChild(sheet);
+  // 详情页凭证图片支持左右滑（40px 阈值，横向优先）
+  const sdWrap = document.getElementById('sdImgWrap');
+  if (sdWrap && window._sdUrls.length > 1) {
+    let sx = null, sy = null;
+    sdWrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+    sdWrap.addEventListener('touchend', e => {
+      if (sx === null) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { dx < 0 ? window.sdNext() : window.sdPrev(); }
+      sx = null; sy = null;
+    }, { passive: true });
+  }
   requestAnimationFrame(()=>requestAnimationFrame(()=>{ sheet.style.transform='translateY(0)'; }));
 }
 
+// 图片画廊（v1.4.0）：左右按钮 + 手势滑动 + 循环切换 + 计数
 function showImgLightbox(urls, startIdx) {
+  if (!urls || !urls.length) return;
   let idx = startIdx || 0;
+  if (idx < 0 || idx >= urls.length) idx = 0;
   const overlay = document.createElement('div');
   overlay.id = 'imgLightbox';
   overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;';
@@ -2657,13 +2677,23 @@ function showImgLightbox(urls, startIdx) {
         <img src="${urls[idx]}" style="max-width:92vw;max-height:78vh;border-radius:8px;object-fit:contain;display:block;">
         ${urls.length>1?`<div style="position:absolute;bottom:-28px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;">${idx+1} / ${urls.length}</div>`:''}
       </div>
-      ${urls.length>1&&idx>0?`<button onclick="event.stopPropagation();lbPrev()" style="position:fixed;left:12px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:28px;padding:8px 14px;border-radius:8px;cursor:pointer;">‹</button>`:''}
-      ${urls.length>1&&idx<urls.length-1?`<button onclick="event.stopPropagation();lbNext()" style="position:fixed;right:12px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:28px;padding:8px 14px;border-radius:8px;cursor:pointer;">›</button>`:''}
+      ${urls.length>1?`<button onclick="event.stopPropagation();lbPrev()" style="position:fixed;left:12px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:28px;padding:8px 14px;border-radius:8px;cursor:pointer;">‹</button>`:''}
+      ${urls.length>1?`<button onclick="event.stopPropagation();lbNext()" style="position:fixed;right:12px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:28px;padding:8px 14px;border-radius:8px;cursor:pointer;">›</button>`:''}
       <button onclick="document.getElementById('imgLightbox').remove()" style="position:fixed;top:16px;right:16px;background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:22px;width:36px;height:36px;border-radius:50%;cursor:pointer;">×</button>
     `;
   };
-  window.lbPrev = () => { if(idx>0){idx--;render();} };
-  window.lbNext = () => { if(idx<urls.length-1){idx++;render();} };
+  // 循环切换：末尾下一张回到第一张，开头上一张到末张
+  window.lbPrev = () => { if(urls.length>1){ idx = (idx - 1 + urls.length) % urls.length; render(); } };
+  window.lbNext = () => { if(urls.length>1){ idx = (idx + 1) % urls.length; render(); } };
+  // 手势左右滑（40px 阈值，横向优先，避免误触关闭）
+  let sx = null, sy = null;
+  overlay.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  overlay.addEventListener('touchend', e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { dx < 0 ? window.lbNext() : window.lbPrev(); }
+    sx = null; sy = null;
+  }, { passive: true });
   overlay.addEventListener('click', e => { if(e.target===overlay) overlay.remove(); });
   document.body.appendChild(overlay);
   render();

@@ -195,6 +195,7 @@ router.post('/', authMiddleware, requireEdit, upload.array('images', 4), async (
 
 // PUT /api/scores/:id — 编辑积分记录（2026-11-23 用户需求：动态生成后只能看不能改）
 // 可改：事件名 / 分值 / 说明 / 是否展示在动态；可追加图片（multipart 时）
+// v1.4.0：image_order（JSON 数组）按拖动顺序重排已有图片；新上传图片追加在末尾
 // 关键：已通过且未撤回的记录改分值时，必须同步调整该村民的兑换积分与荣誉积分（增量）
 router.put('/:id', authMiddleware, requireVillageAdmin, upload.array('images', 4), async (req, res) => {
   const id = parseInt(req.params.id, 10);
@@ -222,6 +223,20 @@ router.put('/:id', authMiddleware, requireVillageAdmin, upload.array('images', 4
   let imageUrls = [];
   try { imageUrls = old.image_urls ? (typeof old.image_urls === 'string' ? JSON.parse(old.image_urls) : old.image_urls) : []; } catch (e) { imageUrls = []; }
   if (!Array.isArray(imageUrls)) imageUrls = [];
+
+  // 已有图片排序（v1.4.0）：只接受原有图片 URL，防止借排序注入任意地址；
+  // 未在 image_order 中出现的原有图片保留在末尾，避免前端遗漏导致图片丢失
+  if (b.image_order) {
+    let ordered = [];
+    try { const parsed = JSON.parse(String(b.image_order)); if (Array.isArray(parsed)) ordered = parsed.map(String); } catch (e) { ordered = []; }
+    if (ordered.length) {
+      const reordered = [];
+      ordered.forEach(u => { if (imageUrls.indexOf(u) >= 0 && reordered.indexOf(u) < 0) reordered.push(u); });
+      imageUrls.forEach(u => { if (reordered.indexOf(u) < 0) reordered.push(u); });
+      imageUrls = reordered;
+    }
+  }
+
   if (req.files && req.files.length) {
     const added = req.files.map(f => {
       const ext = path.extname(f.filename);
